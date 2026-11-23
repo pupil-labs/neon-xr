@@ -99,5 +99,10 @@ namespace PupilLabs
             Debug.LogWarning("[DataStorage] Failed to load calibration data");
             return false;
         }
+
+        public void LoadCalibrationData(byte[] bytes)
+        {
+            DataUtils.ParseCalibrationBytes(bytes, cameraIntrinsics);
+        }
     }
 }

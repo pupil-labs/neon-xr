@@ -16,7 +16,7 @@ namespace PupilLabs
         public long TimestampNeonNs { get { return (RTSPServiceWrapper.UnixTimeMs() - timeOffset) * 1_000_000; } }
         public bool OffsetReceived { get; private set; } = false;
 
-        public UnityWebRequest CreatePostRequest(string endpoint, byte[] data, bool initDownloadHandler)
+        public UnityWebRequest CreatePostRequest(string endpoint, byte[] data, bool initDownloadHandler, string routePrefix = "/api")
         {
             if (deviceManager.SelectedDeviceIp == null)
             {
@@ -24,7 +24,7 @@ namespace PupilLabs
                 return null;
             }
 
-            string url = $"http://{deviceManager.SelectedDeviceIp}:{port}/api/{endpoint}";
+            string url = $"http://{deviceManager.SelectedDeviceIp}:{port}{routePrefix}/{endpoint}";
             UnityWebRequest www = new UnityWebRequest(url, "POST");
             if (data != null)
             {
@@ -35,6 +35,22 @@ namespace PupilLabs
                 www.downloadHandler = new DownloadHandlerBuffer();
             }
             www.SetRequestHeader("Content-Type", "application/json");
+            return www;
+        }
+
+        public UnityWebRequest CreateGetRequest(string endpoint, bool initDownloadHandler, string routePrefix = "/api")
+        {
+            if (deviceManager.SelectedDeviceIp == null)
+            {
+                Debug.LogWarning("[HttpApi] Cannot create get request, no device selected in deviceManager.");
+                return null;
+            }
+            string url = $"http://{deviceManager.SelectedDeviceIp}:{port}{routePrefix}/{endpoint}";
+            UnityWebRequest www = UnityWebRequest.Get(url);
+            if (initDownloadHandler)
+            {
+                www.downloadHandler = new DownloadHandlerBuffer();
+            }
             return www;
         }
 
@@ -124,6 +140,11 @@ namespace PupilLabs
         public void RecordingCancel()
         {
             StartCoroutine(PostRequestRoutine("recording:cancel"));
+        }
+
+        public UnityWebRequest CreateGetCalibrationRequest()
+        {
+            return CreateGetRequest("calibration.bin", true, "");
         }
     }
 }

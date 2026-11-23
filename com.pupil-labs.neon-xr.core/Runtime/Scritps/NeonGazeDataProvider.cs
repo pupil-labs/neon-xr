@@ -4,6 +4,7 @@ using System.Net;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Networking;
 
 namespace PupilLabs
 {
@@ -13,6 +14,8 @@ namespace PupilLabs
         private DataStorage storage;
         [SerializeField]
         private DeviceManager deviceManager;
+        [SerializeField]
+        private HttpApi httpApi;
         [SerializeField]
         private bool simulationEnabled = false;
         [SerializeField]
@@ -35,6 +38,13 @@ namespace PupilLabs
         private float simulatedPupilDiameter = 0.004f;
         [SerializeField]
         private bool rtspAutoReconnect = true;
+        [SerializeField]
+        private bool remapGaze = false;
+        [SerializeField]
+        private Vector3 remapOrigin = Vector3.zero;
+        [SerializeField]
+        private float remapDistance = 1.5f;
+
 
         private volatile bool dataReceived = false;
         private GazeData gazeData;
@@ -77,6 +87,19 @@ namespace PupilLabs
                     if (await deviceManager.Discover() && deviceManager.SelectAnyDevice())
                     {
                         ip = deviceManager.SelectedDeviceIp;
+                        if (httpApi != null)
+                        {
+                            UnityWebRequest calibrationRequest = await httpApi.CreateGetCalibrationRequest().SendWebRequest().AsTask();
+                            if (calibrationRequest.result == UnityWebRequest.Result.Success)
+                            {
+                                storage.LoadCalibrationData(calibrationRequest.downloadHandler.data);
+                                Debug.Log("[NeonGazeDataProvider] default calibration data updated using HttpApi");
+                            }
+                            else
+                            {
+                                Debug.Log("[NeonGazeDataProvider] failed to update default calibration data using HttpApi");
+                            }
+                        }
                     }
                     else
                     {
@@ -126,6 +149,11 @@ namespace PupilLabs
                 }
 
                 rawGazeDir = CameraUtils.ImgPointToDir(rawGazePoint, storage.CameraIntrinsics.cameraMatrix, storage.CameraIntrinsics.distortionCoefficients);
+                if (remapGaze)
+                {
+                    Vector3 p = rawGazeDir.normalized * remapDistance;
+                    rawGazeDir = (p - remapOrigin).normalized;
+                }
 
                 if (simulationEnabled && simulateEyeState)
                 {

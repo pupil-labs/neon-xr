@@ -2,9 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace PupilLabs
 {
+    public static class UnityWebRequestExtensions
+    {
+        public static Task<UnityWebRequest> AsTask(
+            this UnityWebRequestAsyncOperation op)
+        {
+            if (op == null)
+                throw new ArgumentNullException(nameof(op));
+
+            var tcs = new TaskCompletionSource<UnityWebRequest>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+            op.completed += _ => tcs.TrySetResult(op.webRequest);
+            return tcs.Task;
+        }
+    }
+
     public static class TaskExtensions
     {
         public static void Forget(this Task task)
