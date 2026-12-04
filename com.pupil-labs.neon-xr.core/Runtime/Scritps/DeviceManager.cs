@@ -112,10 +112,20 @@ namespace PupilLabs
         public async Task<long> EstimateTimeOffset(CancellationToken cancellationToken = default)
         {
             string deviceIp = selectedDeviceIp;
-            await storage.WhenReady();
-            int timeEchoPort = storage.Config.rtspSettings.timeEchoPort;
-            long offset = await EstimateTimeOffset(deviceIp, timeEchoPort, cancellationToken: cancellationToken);
-            timeOffsetEstimated.Invoke(deviceIp, offset);
+            long offset = 0;
+
+            try
+            {
+                await storage.WhenReady();
+
+                int timeEchoPort = storage.Config.rtspSettings.timeEchoPort;
+                offset = await EstimateTimeOffset(deviceIp, timeEchoPort, cancellationToken: cancellationToken);
+            }
+            finally
+            {
+                timeOffsetEstimated.Invoke(deviceIp, offset);
+            }
+
             return offset;
         }
 
