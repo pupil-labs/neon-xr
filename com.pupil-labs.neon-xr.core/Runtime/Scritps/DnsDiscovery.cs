@@ -41,9 +41,18 @@ namespace PupilLabs
         public async Task<Dictionary<string, string>> DiscoverDevices(string name = "", int tryCount = 3, int limit = 0)
         {
             Dictionary<string, string> devices = new Dictionary<string, string>();
+
             for (int i = 0; i < tryCount; i++)
             {
-                await SendDiscoveryQuery();
+                try
+                {
+                    await SendDiscoveryQuery();
+                }
+                catch (SocketException ex)
+                {
+                    Debug.Log($"[DnsDiscovery] broadcast message failed: {ex.Message}");
+                    break;
+                }
                 Debug.Log($"[DnsDiscovery] waiting for responses {i + 1}/{tryCount}");
 
                 int delay = 100;
@@ -89,40 +98,7 @@ namespace PupilLabs
                     {
                         if (deviceLabel == null)
                         {
-                            if (httpClient == null)
-                            {
-                                httpClient = new HttpClient();
-                                httpClient.Timeout = TimeSpan.FromMilliseconds(1000);
-                            }
-
-                            try
-                            {
-                                string result = await httpClient.GetStringAsync($"http://{ip}:8080/api/status");
-                                Status status = new Status();
-                                JsonUtility.FromJsonOverwrite(result, status);
-                                if (status.message == "Success")
-                                {
-                                    Debug.Log("[DnsDiscovery] REST probe success");
-                                    StatusResultItem item = status.result.FirstOrDefault(x => x.model == "Phone");
-                                    if (item != null)
-                                    {
-                                        deviceLabel = $"{item.data.device_name}:{item.data.device_id}";
-                                        Debug.Log($"[DnsDiscovery] REST probe response from: {deviceLabel}");
-                                    }
-                                }
-                            }
-                            catch (Exception e)
-                            {
-                                if (e is TaskCanceledException || e is HttpRequestException)
-                                {
-                                    Debug.Log("[DnsDiscovery] REST probe timeout");
-                                    Debug.Log(e.Message);
-                                }
-                                else
-                                {
-                                    throw;
-                                }
-                            }
+                            deviceLabel = await RestProbe(ip);
                         }
                         if (deviceLabel != null)
                         {
@@ -140,6 +116,17 @@ namespace PupilLabs
                     }
                 }
             }
+
+            // Try localhost too
+            Debug.Log("[DnsDiscovery] probing localhost");
+            IPAddress localhost = IPAddress.Loopback;
+            string localhostLabel = await RestProbe(localhost);
+            if (localhostLabel != null && (String.IsNullOrEmpty(name) || localhostLabel.StartsWith($"{name}:")))
+            {
+                devices[localhostLabel] = localhost.ToString();
+                Debug.Log($"[DnsDiscovery] Localhost device: {localhostLabel} added");
+            }
+
             Debug.Log($"[DnsDiscovery] Found {devices.Count} devices");
             return devices;
         }
@@ -169,6 +156,44 @@ namespace PupilLabs
         {
             httpClient?.Dispose();
             socket.Close();
+        }
+
+        private async Task<string> RestProbe(IPAddress ip)
+        {
+            if (httpClient == null)
+            {
+                httpClient = new HttpClient();
+                httpClient.Timeout = TimeSpan.FromMilliseconds(1000);
+            }
+
+            try
+            {
+                string result = await httpClient.GetStringAsync($"http://{ip}:8080/api/status");
+                Status status = new Status();
+                JsonUtility.FromJsonOverwrite(result, status);
+                if (status.message == "Success" && status.result != null)
+                {
+                    Debug.Log("[DnsDiscovery] REST probe success");
+                    StatusResultItem item = status.result.FirstOrDefault(x => x.model == "Phone");
+                    if (item != null)
+                    {
+                        string label = $"{item.data.device_name}:{item.data.device_id}";
+                        Debug.Log($"[DnsDiscovery] REST probe response from: {label}");
+                        return label;
+                    }
+                }
+            }
+            catch (TaskCanceledException e)
+            {
+                Debug.Log($"[DnsDiscovery] REST probe timed out: {e.Message}");
+                return null;
+            }
+            catch (HttpRequestException e)
+            {
+                Debug.Log($"[DnsDiscovery] REST probe failed: {e.Message}");
+                return null;
+            }
+            return null;
         }
     }
 }
