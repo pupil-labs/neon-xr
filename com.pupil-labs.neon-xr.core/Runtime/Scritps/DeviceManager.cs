@@ -146,12 +146,12 @@ namespace PupilLabs
                 {
                     long beforeMs = RTSPServiceWrapper.UnixTimeMs();
                     byte[] beforeBytes = NetworkUtils.NetworkBytesToLocal(BitConverter.GetBytes(beforeMs), 0, tsSize);
-                    await stream.WriteAsync(beforeBytes, 0, tsSize, cancellationToken);
+                    await stream.WriteAsync(beforeBytes, 0, tsSize, cancellationToken).ConfigureAwait(false);
 
                     int read = 0;
                     while (read < responseSize)
                     {
-                        int bytesRead = await stream.ReadAsync(response, read, responseSize - read, cancellationToken);
+                        int bytesRead = await stream.ReadAsync(response, read, responseSize - read, cancellationToken).ConfigureAwait(false);
                         if (bytesRead == 0) throw new IOException("Connection closed unexpectedly");
                         read += bytesRead;
                     }
